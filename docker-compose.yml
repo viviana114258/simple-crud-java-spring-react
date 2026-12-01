@@ -1,0 +1,56 @@
+name: simplecrud
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: simplecrud-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: simple_crud
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db_data:/var/lib/postgresql/data          # persistencia de datos
+    networks:
+      - simplecrud-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d simple_crud"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./simple-crud-api
+    image: simplecrud-backend
+    container_name: simplecrud-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy                # espera a que PostgreSQL este listo
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/simple_crud
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8080:8080"
+    networks:
+      - simplecrud-net
+
+  frontend:
+    build: ./simple-crud-frontend
+    image: simplecrud-frontend
+    container_name: simplecrud-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"                                 # el backend solo acepta CORS desde localhost:3000
+    networks:
+      - simplecrud-net
+
+networks:
+  simplecrud-net:
+    driver: bridge
+
+volumes:
+  db_data:
